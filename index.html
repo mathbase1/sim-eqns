@@ -1,1 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GCSE Simultaneous Equations Challenge</title>
+
+  <!-- Tailwind for quick styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root{
+      --brand:#2563eb;           /* blue-600 */
+      --brand-2:#06b6d4;         /* cyan-500 */
+      --ok:#10b981;              /* green-500 */
+      --bad:#ef4444;             /* red-500 */
+      --ink:#111827;             /* gray-900 */
+    }
+
+    body{
+      min-height:100svh;
+      background: radial-gradient(1200px 1200px at 10% -10%, rgba(99,102,241,.25), transparent 40%),
+                  radial-gradient(1200px 1200px at 90% 110%, rgba(34,197,94,.20), transparent 40%),
+                  linear-gradient(180deg, #f8fafc, #eef2ff);
+      display:flex;align-items:center;justify-content:center;
+      padding:2rem;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+    }
+    .glass{
+      background:rgba(255,255,255,.85);
+      backdrop-filter: blur(10px);
+      border:1px solid rgba(255,255,255,.5);
+    }
+
+    .hidden{display:none;}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+
+    .answer-input,.expr-input{
+      border-bottom:2px solid #9ca3af;outline:none;transition:border-color .15s, transform .12s;
+    }
+    .answer-input:focus,.expr-input:focus{border-color:var(--brand);transform:translateY(-1px);}
+
+    @keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.12)}100%{transform:scale(1)}}
+    .pop{animation:pop .28s ease-out;}
+    @keyframes shake{
+      0%,100%{transform:translateX(0)}
+      20%{transform:translateX(-9px)}
+      40%{transform:translateX(8px)}
+      60%{transform:translateX(-6px)}
+      80%{transform:translateX(5px)}
+    }
+    .shake{animation:shake .38s ease-in-out;}
+    @keyframes ring{
+      0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}
+      100%{box-shadow:0 0 0 24px rgba(16,185,129,0)}
+    }
+    .correct-glow{animation:ring .6s ease-out;}
+
+    .progress-track{height:.5rem;background:#e5e7eb;border-radius:9999px;overflow:hidden}
+    .progress-bar{height:100%;background:linear-gradient(90deg, var(--brand), var(--brand-2));transition:width .35s ease}
+
+    #confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:60;}
+    .confetti-piece{
+      position:absolute;width:10px;height:14px;opacity:0;will-change:transform,opacity,background-color;
+      animation:confetti-fall 1.25s ease-out forwards;
+    }
+    @keyframes confetti-fall{
+      0%{transform:translate3d(var(--x,0), -10vh, 0) rotate(0deg);opacity:1}
+      100%{transform:translate3d(var(--xend,0), 110vh, 0) rotate(var(--rot,360deg));opacity:0}
+    }
+
+    .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(4px);z-index:70;}
+    .modal{max-width:28rem;margin-inline:auto;margin-top:10vh}
+  </style>
+</head>
+
+<body>
+
+  <div id="confetti" aria-hidden="true"></div>
+
+  <!-- ---------- MENU ---------- -->
+  <div id="menu" class="w-full max-w-xl glass shadow-2xl rounded-2xl p-6 sm:p-8 space-y-5">
+    <div class="text-center">
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">GCSE Simultaneous Equations Challenge</h1>
+      <p class="text-gray-600 mt-1">Solve, or form & solve, one question at a time. All answers are integers.</p>
+    </div>
+
+    <label class="block">
+      <span class="font-semibold">Your name</span>
+      <input id="studentName" type="text" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Enter name" />
+    </label>
+
+    <label class="block">
+      <span class="font-semibold">Game mode</span>
+      <select id="gameMode" class="mt-1 w-full border rounded-lg p-2.5">
+        <option value="timed">Timed</option>
+        <option value="untimed">No time limit</option>
+        <option value="target">Target score</option>
+      </select>
+    </label>
+
+    <div id="timedOptions">
+      <label class="font-semibold block mt-2">Duration</label>
+      <select id="timeLimit" class="mt-1 w-full border rounded-lg p-2.5">
+        <option value="300">5 minutes</option>
+        <option value="600">10 minutes</option>
+        <option value="900">15 minutes</option>
+      </select>
+    </div>
+
+    <div id="targetOptions" class="hidden">
+      <label class="font-semibold block mt-2">Target score</label>
+      <input id="targetScore" type="number" min="1" class="mt-1 w-full border rounded-lg p-2.5" placeholder="e.g., 10" />
+    </div>
+
+    <button id="startGameBtn"
+      class="w-full bg-gradient-to-r from-blue-600 to-cyan-500 hover:opacity-90 text-white py-3 rounded-xl shadow-lg font-semibold transition">
+      Start Game
+    </button>
+  </div>
+
+  <!-- ---------- GAME AREA ---------- -->
+  <div id="gameArea" class="w-full max-w-4xl glass shadow-2xl rounded-2xl p-5 sm:px-8 sm:py-8 hidden">
+    <details class="rounded-xl border border-blue-200 bg-blue-50/70 mb-5" open>
+      <summary class="p-4 sm:p-5 cursor-pointer select-none outline-none font-bold text-blue-900">
+        Hint — click to collapse/expand
+      </summary>
+      <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-0 text-blue-900/90 space-y-2">
+        <p class="font-semibold">Elimination strategy:</p>
+        <ul class="list-disc pl-6 space-y-1">
+          <li><strong>No scaling needed:</strong> If a variable has the same (or opposite) coefficient in both equations, add/subtract to eliminate.</li>
+          <li><strong>Scale one equation:</strong> Multiply one equation to match a coefficient, then eliminate.</li>
+          <li><strong>Scale both equations:</strong> Use LCM of coefficients to match, then eliminate.</li>
+        </ul>
+        <p class="text-sm">Scenarios: use the given symbols (e.g. <em>c</em>, <em>k</em>) and type equations like <code>2c+4k=10</code>. Any equivalent scaled form is accepted (e.g. <code>c+2k=5</code>).</p>
+      </div>
+    </details>
+
+    <div class="flex flex-col gap-3 mb-4">
+      <div id="statusRow" class="text-base sm:text-lg font-semibold text-center"></div>
+      <div id="progressWrap" class="progress-track hidden" aria-hidden="true">
+        <div id="progressBar" class="progress-bar" style="width:0%"></div>
+      </div>
+      <div class="text-center text-sm text-gray-500" id="helperText">
+        Tip: answers must be whole numbers.
+      </div>
+      <div class="sr-only" aria-live="polite" aria-atomic="true" id="liveRegion"></div>
+    </div>
+
+    <p id="prompt" class="text-lg sm:text-xl mb-5 font-medium text-center"></p>
+
+    <!-- Step inputs -->
+    <div class="mb-4" id="stepWrap1">
+      <label id="stepLabel1" class="block text-center font-semibold mb-2"></label>
+      <div id="stepInputs1" class="flex flex-col sm:flex-row gap-3 justify-center items-center"></div>
+      <p id="exprFeedback" class="text-center mt-2 text-sm text-gray-600"></p>
+    </div>
+
+    <div class="mb-4 hidden" id="stepWrap2">
+      <label id="stepLabel2" class="block text-center font-semibold mb-2"></label>
+      <div id="stepInputs2" class="flex flex-col sm:flex-row gap-3 justify-center items-center"></div>
+    </div>
+
+    <div class="flex justify-center">
+      <button id="checkBtn"
+        class="bg-gradient-to-r from-blue-600 to-cyan-500 hover:opacity-90 text-white py-2.5 px-8 rounded-xl shadow-lg font-semibold transition active:scale-[.98]">
+        Check&nbsp;Answer
+      </button>
+    </div>
+
+    <p id="feedback" class="text-xl font-semibold mt-6 text-center"></p>
+  </div>
+
+  <!-- ---------- END MODAL ---------- -->
+  <div id="endModalWrap" class="modal-backdrop hidden">
+    <div class="modal glass rounded-2xl p-6 shadow-2xl text-center">
+      <h2 id="endHeading" class="text-2xl font-extrabold text-gray-900">Game Over</h2>
+      <p id="endSummary" class="mt-3 text-gray-700"></p>
+      <button id="playAgainBtn"
+        class="mt-6 inline-flex items-center justify-center bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-semibold px-6 py-2.5 rounded-xl shadow">
+        Play again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* ===================== helpers & constants ===================== */
+    const UMINUS = "−";
+    const rInt=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+    const pick=a=>a[rInt(0,a.length-1)];
+    const fmtTime=s=>`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+    const epsilon = 1e-9;
+    const approxEq = (a,b)=>Math.abs(a-b)<epsilon;
+    const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b]}return a||1};
+    const lcm=(a,b)=>Math.abs(a*b)/gcd(a,b);
+    const divides=(a,b)=> b!==0 && a!==0 && (Math.abs(a)%Math.abs(b)===0 || Math.abs(b)%Math.abs(a)===0);
+
+    const isIntString = s => /^-?\d+$/.test(String(s).trim());
+    const isPosIntString = s => /^\d+$/.test(String(s).trim()) && parseInt(s,10)>0;
+
+    function nudge(el){ el.classList.add("shake"); setTimeout(()=>el.classList.remove("shake"), 400); }
+    function pulse(el){ el.classList.add("correct-glow"); setTimeout(()=>el.classList.remove("correct-glow"), 650); }
+
+    /* ===================== UI references ===================== */
+    const menuEl = document.getElementById("menu");
+    const gameEl = document.getElementById("gameArea");
+    const promptEl = document.getElementById("prompt");
+    const stepWrap1 = document.getElementById("stepWrap1");
+    const stepWrap2 = document.getElementById("stepWrap2");
+    const stepInputs1 = document.getElementById("stepInputs1");
+    const stepInputs2 = document.getElementById("stepInputs2");
+    const stepLabel1 = document.getElementById("stepLabel1");
+    const stepLabel2 = document.getElementById("stepLabel2");
+    const exprFeedback = document.getElementById("exprFeedback");
+    const feedback = document.getElementById("feedback");
+    const checkBtn = document.getElementById("checkBtn");
+
+    /* ===================== game state ===================== */
+    let player="", mode="untimed", score=0, timeLeft=0, timer=null, target=null, current=null, timeMax=0;
+
+    function updateStatus(){
+      const statusEl=document.getElementById("statusRow");
+      let txt=`Score: ${score}`;
+      if(mode==="timed") txt=`${player?player+" · ":""}${txt} · Time: ${fmtTime(Math.max(0,timeLeft))}`;
+      else if(mode==="target") txt=`${player?player+" · ":""}Score: ${score}/${target}`;
+      else if(player) txt=`${player} · ${txt}`;
+      statusEl.textContent=txt;
+      statusEl.classList.add("pop"); setTimeout(()=>statusEl.classList.remove("pop"),280);
+      document.getElementById("liveRegion").textContent=txt;
+    }
+    function updateProgress(){
+      const wrap=document.getElementById("progressWrap");
+      const bar=document.getElementById("progressBar");
+      if(mode==="timed"){
+        wrap.classList.remove("hidden");
+        const pct=timeMax? Math.max(0, Math.min(1, timeLeft/timeMax))*100 : 0;
+        bar.style.width=pct+"%";
+      }else if(mode==="target"){
+        wrap.classList.remove("hidden");
+        const pct=Math.max(0, Math.min(1, score/(target||1)))*100;
+        bar.style.width=pct+"%";
+      }else{
+        wrap.classList.add("hidden");
+      }
+    }
+
+    /* ===================== system generators ===================== */
+    function genSolution(range=7){
+      const x=rInt(-range,range), y=rInt(-range,range);
+      if(x===0 && y===0 && Math.random()<0.6) return genSolution(range);
+      return {x,y};
+    }
+    function nonZeroCoeff(){ let v=0; while(v===0) v=rInt(-8,8); return v; }
+
+    function buildSystem(category){
+      const {x, y} = genSolution(7); // integer solution picked first
+      let a,b,c,d;
+      if(category==="noScale"){
+        a = nonZeroCoeff(); b = nonZeroCoeff();
+        if(Math.random()<0.5){
+          c = (Math.random()<0.5 ? a : -a);
+          do{ d = nonZeroCoeff(); } while (Math.abs(d)===Math.abs(b) || divides(b,d));
+        }else{
+          d = (Math.random()<0.5 ? b : -b);
+          do{ c = nonZeroCoeff(); } while (Math.abs(c)===Math.abs(a) || divides(a,c));
+        }
+      }else if(category==="oneScale"){
+        a = nonZeroCoeff(); b = nonZeroCoeff();
+        const m = pick([2,3,4,5]);
+        if(Math.random()<0.5){
+          c = (Math.random()<0.5 ? m*a : -m*a);
+          do{ d = nonZeroCoeff(); } while (divides(b,d));
+        }else{
+          d = (Math.random()<0.5 ? m*b : -m*b);
+          do{ c = nonZeroCoeff(); } while (divides(a,c));
+        }
+      }else{ // bothScale
+        do{
+          a = nonZeroCoeff(); b = nonZeroCoeff(); c = nonZeroCoeff(); d = nonZeroCoeff();
+        }while( divides(a,c) || divides(b,d) || Math.abs(a)===Math.abs(c) || Math.abs(b)===Math.abs(d) );
+      }
+      if(a*d - b*c === 0) return buildSystem(category); // ensure unique solution
+      const e = a*x + b*y;  // integers
+      const f = c*x + d*y;  // integers
+      return {a,b,c,d,e,f,sol:{x,y}};
+    }
+
+    function eliminationHint(sys){
+      const {a,b,c,d}=sys;
+      const lcmX=lcm(Math.abs(a),Math.abs(c));
+      const lcmY=lcm(Math.abs(b),Math.abs(d));
+      if(Math.abs(a)===Math.abs(c)){
+        return {text:`Eliminate x by ${a===-c?'adding':'subtracting'} the equations.`};
+      }
+      if(Math.abs(b)===Math.abs(d)){
+        return {text:`Eliminate y by ${b===-d?'adding':'subtracting'} the equations.`};
+      }
+      if(divides(a,c) || divides(c,a)){
+        const mul = divides(a,c) ? Math.abs(Math.round(a/c)) : Math.abs(Math.round(c/a));
+        const which = divides(a,c) ? 'second' : 'first';
+        const signMatch = (a>0&&c>0)||(a<0&&c<0);
+        return {text:`Multiply the ${which} equation by ${mul} to match x, then ${signMatch?'subtract':'add'} to eliminate x.`};
+      }
+      if(divides(b,d) || divides(d,b)){
+        const mul = divides(b,d) ? Math.abs(Math.round(b/d)) : Math.abs(Math.round(d/b));
+        const which = divides(b,d) ? 'second' : 'first';
+        const signMatch = (b>0&&d>0)||(b<0&&d<0);
+        return {text:`Multiply the ${which} equation by ${mul} to match y, then ${signMatch?'subtract':'add'} to eliminate y.`};
+      }
+      if(lcmX<=lcmY){
+        const m1 = lcmX/Math.abs(a), m2 = lcmX/Math.abs(c);
+        const signMatch = (a>0&&c>0)||(a<0&&c<0);
+        return {text:`Multiply eqn 1 by ${m1} and eqn 2 by ${m2} to match x, then ${signMatch?'subtract':'add'} to eliminate x.`};
+      }else{
+        const m1 = lcmY/Math.abs(b), m2 = lcmY/Math.abs(d);
+        const signMatch = (b>0&&d>0)||(b<0&&d<0);
+        return {text:`Multiply eqn 1 by ${m1} and eqn 2 by ${m2} to match y, then ${signMatch?'subtract':'add'} to eliminate y.`};
+      }
+    }
+
+    /* ===================== scenario generator (positive integer solutions) ===================== */
+    const scenarioBank = [
+      { id:"coffeeCake", va:"c", vb:"k",
+        vaDesc:"cost of 1 coffee (£)", vbDesc:"cost of 1 cake (£)",
+        makeText: (A,B,T,C,D,U)=>[
+          `${A} coffees and ${B} cakes cost <strong>£${T}</strong>.`,
+          `${C} coffees and ${D} cakes cost <strong>£${U}</strong>.`,
+          `Let <em>c</em> be the cost of 1 coffee (£) and <em>k</em> be the cost of 1 cake (£).`
+        ]},
+      { id:"tickets", va:"a", vb:"b",
+        vaDesc:"price of 1 adult ticket (£)", vbDesc:"price of 1 child ticket (£)",
+        makeText: (A,B,T,C,D,U)=>[
+          `${A} adult tickets and ${B} child tickets cost <strong>£${T}</strong>.`,
+          `${C} adult tickets and ${D} child tickets cost <strong>£${U}</strong>.`,
+          `Let <em>a</em> be the price of 1 adult ticket (£) and <em>b</em> be the price of 1 child ticket (£).`
+        ]},
+      { id:"pensNotebooks", va:"p", vb:"n",
+        vaDesc:"cost of 1 pen (£)", vbDesc:"cost of 1 notebook (£)",
+        makeText: (A,B,T,C,D,U)=>[
+          `${A} pens and ${B} notebooks cost <strong>£${T}</strong>.`,
+          `${C} pens and ${D} notebooks cost <strong>£${U}</strong>.`,
+          `Let <em>p</em> be the cost of 1 pen (£) and <em>n</em> be the cost of 1 notebook (£).`
+        ]},
+      { id:"applesBananas", va:"a", vb:"b",
+        vaDesc:"weight of 1 apple (g)", vbDesc:"weight of 1 banana (g)",
+        makeText: (A,B,T,C,D,U)=>[
+          `A bag with ${A} apples and ${B} bananas weighs <strong>${T} g</strong>.`,
+          `Another bag with ${C} apples and ${D} bananas weighs <strong>${U} g</strong>.`,
+          `Let <em>a</em> be the weight of 1 apple (g) and <em>b</em> be the weight of 1 banana (g).`
+        ]},
+      { id:"trainSandwich", va:"t", vb:"s",
+        vaDesc:"cost of 1 train ticket (£)", vbDesc:"cost of 1 sandwich (£)",
+        makeText: (A,B,T,C,D,U)=>[
+          `${A} tickets and ${B} sandwiches cost <strong>£${T}</strong>.`,
+          `${C} tickets and ${D} sandwiches cost <strong>£${U}</strong>.`,
+          `Let <em>t</em> be the cost of 1 ticket (£) and <em>s</em> be the cost of 1 sandwich (£).`
+        ]},
+      { id:"nutsRaisins", va:"n", vb:"r",
+        vaDesc:"price per 100g of nuts (£)", vbDesc:"price per 100g of raisins (£)",
+        makeText: (A,B,T,C,D,U)=>[
+          `${A} × 100g of nuts and ${B} × 100g of raisins cost <strong>£${T}</strong>.`,
+          `${C} × 100g of nuts and ${D} × 100g of raisins cost <strong>£${U}</strong>.`,
+          `Let <em>n</em> be the price per 100g of nuts (£) and <em>r</em> be the price per 100g of raisins (£).`
+        ]},
+    ];
+
+    function genScenario(){
+      const t = pick(scenarioBank);
+      const vA = rInt(1,9), vB = rInt(1,9); // positive integer unit values
+      let A,B,C,D;
+      do{
+        A=rInt(1,5); B=rInt(1,5); C=rInt(1,5); D=rInt(1,5);
+      }while(A*D===B*C || (A===C && B===D)); // ensure independent system
+      const T = A*vA + B*vB;
+      const U = C*vA + D*vB;
+
+      const lines = t.makeText(A,B,T, C,D,U);
+      const ph = (n,v)=> n===1 ? v : `${n}${v}`; // (kept for internal use; not shown)
+      return {
+        kind:"scenario",
+        va:t.va, vb:t.vb, vaDesc:t.vaDesc, vbDesc:t.vbDesc,
+        A,B,T,C,D,U,
+        sol:{ [t.va]:vA, [t.vb]:vB },
+        prompt: lines.map(s=>`<div>${s}</div>`).join(""),
+        placeholders: { // not used in inputs (no ghost writing)
+          eq1: `${ph(A,t.va)}+${ph(B,t.vb)}=${T}`,
+          eq2: `${ph(C,t.va)}+${ph(D,t.vb)}=${U}`
+        }
+      };
+    }
+
+    /* ===================== pretty equation formatting ===================== */
+    function fmtTerm(coef, v, first){
+      if(first){
+        if(coef===1) return `${v}`;
+        if(coef===-1) return `${UMINUS}${v}`;
+        return `${coef}${v}`;
+      }else{
+        if(coef===1) return ` + ${v}`;
+        if(coef===-1) return ` − ${v}`;
+        return ` ${coef>0?'+':'−'} ${Math.abs(coef)}${v}`;
+      }
+    }
+    function formatEq(a,b,e){
+      return `${fmtTerm(a,'x',true)}${fmtTerm(b,'y',false)} = ${e}`;
+    }
+
+    /* ===================== puzzle factory ===================== */
+    function makeSolve(category){
+      const sys = buildSystem(category);
+      const eq1 = formatEq(sys.a, sys.b, sys.e);
+      const eq2 = formatEq(sys.c, sys.d, sys.f);
+      const catLabel = category==="noScale" ? "No scaling needed"
+                      : category==="oneScale" ? "Scale one equation"
+                      : "Scale both equations";
+      return {
+        kind:"solve", category, ...sys,
+        prompt: `<div class="mb-1"><span class="text-sm text-gray-500">Type: ${catLabel}</span></div>
+                 <div class="font-semibold">Solve the system:</div>
+                 <div class="mt-1"><code>${eq1}</code></div>
+                 <div><code>${eq2}</code></div>`
+      };
+    }
+
+    function makeRandom(){
+      // Mix: 3/5 solve, 2/5 scenario
+      if(Math.random()<0.6){
+        return makeSolve(pick(["noScale","oneScale","bothScale"]));
+      }else{
+        return genScenario();
+      }
+    }
+
+    /* ===================== scenario equation parsing ===================== */
+    function parseLinearEq(raw, va, vb){
+      if(!raw || typeof raw!=="string") return {ok:false, msg:"Type an equation like 2c+4k=10"};
+      let s = raw.trim().toLowerCase().replace(/\s+/g,"");
+      s = s.replace(/[–—−]/g,"-");
+      const allowed = new RegExp(`^[0-9+\\-=${va}${vb}]+$`);
+      if(!allowed.test(s)) return {ok:false, msg:`Use only digits, +, -, = and the variables ${va} and ${vb}.`};
+      const parts = s.split("=");
+      if(parts.length!==2) return {ok:false, msg:"Include exactly one '='."};
+      const L = parts[0], R = parts[1];
+      if(!/^\-?\d+$/.test(R)) return {ok:false, msg:"Right side must be an integer."};
+      const T = parseInt(R,10);
+
+      function coefSum(left, v){
+        const re = new RegExp(`([+\\-]?)(\\d*)${v}`,'g');
+        let m, sum = 0;
+        while((m = re.exec(left))!==null){
+          const sign = (m[1]==="-"? -1 : 1);
+          const num = m[2]===""? 1 : parseInt(m[2],10);
+          sum += sign*num;
+        }
+        return sum;
+      }
+      const A = coefSum(L, va);
+      const B = coefSum(L, vb);
+      if(A===0 && B===0) return {ok:false, msg:`No ${va} or ${vb} found on the left side.`};
+
+      let leftClean = L.replace(new RegExp(`[+\\-]?\\d*${va}`,'g'),"").replace(new RegExp(`[+\\-]?\\d*${vb}`,'g'),"");
+      if(leftClean.length>0 && /[0-9]/.test(leftClean)) return {ok:false, msg:"Left side should not contain standalone constants."};
+
+      return {ok:true, A,B,T};
+    }
+    function proportionalTriples(t1, t2){
+      const {A:a1,B:b1,T:t1v} = t1; const {A:a2,B:b2,T:t2v} = t2;
+      const r1 = a2/a1, r2 = b2/b1, r3 = t2v/t1v;
+      return isFinite(r1) && isFinite(r2) && isFinite(r3) && Math.abs(r1-r2)<1e-9 && Math.abs(r2-r3)<1e-9;
+    }
+
+    /* ===================== UI building per puzzle ===================== */
+    function renderSolve(p){
+      stepInputs1.innerHTML=""; stepInputs2.innerHTML=""; stepWrap2.classList.add("hidden");
+      exprFeedback.textContent="";
+      promptEl.innerHTML = p.prompt;
+
+      // ALWAYS ask for BOTH x and y
+      stepLabel1.textContent = "Step 1 — Find x and y (integers)";
+      const wrap = document.createElement("div");
+      wrap.className="flex gap-6 flex-wrap justify-center";
+      const lx = document.createElement("label");
+      lx.className="flex items-center gap-2 text-2xl";
+      lx.innerHTML = `<span class="font-bold">x =</span>`;
+      const ix = document.createElement("input");
+      ix.type="text"; ix.id="inpX"; ix.inputMode="numeric"; ix.autocomplete="off";
+      ix.className="answer-input text-2xl px-2 py-1 rounded w-40 text-center";
+      lx.appendChild(ix);
+      const ly = document.createElement("label");
+      ly.className="flex items-center gap-2 text-2xl";
+      ly.innerHTML = `<span class="font-bold">y =</span>`;
+      const iy = document.createElement("input");
+      iy.type="text"; iy.id="inpY"; iy.inputMode="numeric"; iy.autocomplete="off";
+      iy.className="answer-input text-2xl px-2 py-1 rounded w-40 text-center";
+      ly.appendChild(iy);
+      wrap.appendChild(lx); wrap.appendChild(ly);
+      stepInputs1.appendChild(wrap);
+
+      document.getElementById("helperText").textContent = `Integers only. ${eliminationHint(p).text}`;
+    }
+
+    function renderScenario(p){
+      stepInputs1.innerHTML=""; stepInputs2.innerHTML=""; exprFeedback.textContent="";
+      promptEl.innerHTML = p.prompt;
+
+      // Step 1 — type equations (NO placeholders/ghost writing)
+      stepLabel1.innerHTML = `Step 1 — Form two equations using <code>${p.va}</code> and <code>${p.vb}</code>`;
+      const eq1 = document.createElement("input");
+      eq1.type="text"; eq1.id="eq1"; eq1.autocomplete="off"; eq1.setAttribute("aria-label","Equation 1");
+      eq1.className="expr-input w-full max-w-xl text-2xl px-2 py-1 rounded";
+      const eq2 = document.createElement("input");
+      eq2.type="text"; eq2.id="eq2"; eq2.autocomplete="off"; eq2.setAttribute("aria-label","Equation 2");
+      eq2.className="expr-input w-full max-w-xl text-2xl px-2 py-1 rounded";
+
+      const wrap = document.createElement("div");
+      wrap.className="flex flex-col gap-3 items-center";
+      wrap.appendChild(eq1); wrap.appendChild(eq2);
+      stepInputs1.appendChild(wrap);
+
+      // Step 2 — both boxes; unlock after equations correct
+      stepLabel2.innerHTML = `Step 2 — Solve for <code>${p.va}</code> and <code>${p.vb}</code> (positive integers)`;
+      const l1 = document.createElement("label");
+      l1.className="flex items-center gap-2 text-2xl";
+      l1.innerHTML=`<span class="font-bold">${p.va} =</span>`;
+      const i1 = document.createElement("input");
+      i1.type="text"; i1.id="valA"; i1.inputMode="numeric"; i1.autocomplete="off";
+      i1.className="answer-input text-2xl px-2 py-1 rounded w-40 text-center"; i1.disabled=true;
+      l1.appendChild(i1);
+      const l2 = document.createElement("label");
+      l2.className="flex items-center gap-2 text-2xl";
+      l2.innerHTML=`<span class="font-bold">${p.vb} =</span>`;
+      const i2 = document.createElement("input");
+      i2.type="text"; i2.id="valB"; i2.inputMode="numeric"; i2.autocomplete="off";
+      i2.className="answer-input text-2xl px-2 py-1 rounded w-40 text-center"; i2.disabled=true;
+      l2.appendChild(i2);
+      stepInputs2.appendChild(l1); stepInputs2.appendChild(l2);
+
+      stepWrap2.classList.remove("hidden");
+      document.getElementById("helperText").textContent = `Use ${p.va} and ${p.vb}. Any equivalent scaled equations are accepted. Answers must be positive integers.`;
+    }
+
+    /* ===================== lifecycle ===================== */
+    const gameSel=document.getElementById("gameMode"),
+          timedBox=document.getElementById("timedOptions"),
+          targetBox=document.getElementById("targetOptions");
+    gameSel.addEventListener("change",()=>{
+      timedBox.classList.toggle("hidden",gameSel.value!=="timed");
+      targetBox.classList.toggle("hidden",gameSel.value!=="target");
+    });
+
+    document.getElementById("startGameBtn").addEventListener("click",startGame);
+    document.getElementById("studentName").addEventListener("keydown",e=>{
+      if(e.key==="Enter") document.getElementById("startGameBtn").click();
+    });
+
+    // Allow Enter key to submit from any input
+    gameEl.addEventListener("keydown", (e)=>{
+      if(e.key==="Enter") checkBtn.click();
+    });
+
+    function startGame(){
+      player=(document.getElementById("studentName").value.trim())||"Player";
+      mode=gameSel.value; score=0;
+      if(mode==="timed"){ timeLeft=parseInt(document.getElementById("timeLimit").value,10); timeMax=timeLeft; }
+      if(mode==="target"){ target=parseInt(document.getElementById("targetScore").value,10)||10; }
+
+      menuEl.classList.add("hidden");
+      gameEl.classList.remove("hidden");
+      updateStatus(); updateProgress();
+
+      if(mode==="timed"){
+        timer=setInterval(()=>{
+          timeLeft--; updateStatus(); updateProgress();
+          if(timeLeft<=0){ endGame("Time's up!"); }
+        },1000);
+      }
+      loadPuzzle();
+    }
+
+    function nextPuzzle(){ return Math.random()<0.6 ? makeSolve(pick(["noScale","oneScale","bothScale"])) : genScenario(); }
+
+    function loadPuzzle(){
+      current = nextPuzzle();
+      feedback.textContent=""; feedback.className="text-xl font-semibold mt-6 text-center";
+      if(current.kind==="solve"){ renderSolve(current); }
+      else{ renderScenario(current); }
+      const firstInput = stepInputs1.querySelector("input");
+      if(firstInput) firstInput.focus();
+    }
+
+    function endGame(msg){
+      clearInterval(timer);
+      checkBtn.disabled=true;
+
+      const wrap=document.getElementById("endModalWrap");
+      const heading=document.getElementById("endHeading");
+      const summary=document.getElementById("endSummary");
+
+      heading.textContent=msg||"Game Over";
+      const details = (mode==="timed") ? `Final score: <strong>${score}</strong> in ${fmtTime(timeMax)}.`
+                     : (mode==="target") ? `Target: <strong>${target}</strong> · Your score: <strong>${score}</strong>.`
+                     : `Final score: <strong>${score}</strong>.`;
+      summary.innerHTML=details;
+      wrap.classList.remove("hidden");
+      if(mode==="target" && score>=target) fireConfetti(240);
+    }
+    document.getElementById("playAgainBtn").addEventListener("click",()=>location.reload());
+
+    /* ===================== checking logic (INTEGER-ENFORCED) ===================== */
+    checkBtn.addEventListener("click",()=>{
+      if(mode==="timed" && timeLeft<=0) return;
+
+      const card=gameEl;
+      exprFeedback.className="text-center mt-2 text-sm text-gray-600";
+
+      if(current.kind==="solve"){
+        // Require BOTH x and y as whole numbers (no decimals).
+        const sx = document.getElementById("inpX")?.value;
+        const sy = document.getElementById("inpY")?.value;
+        if(!isIntString(sx) || !isIntString(sy)){
+          exprFeedback.textContent="Enter whole numbers (integers) for x and y.";
+          exprFeedback.className="text-center mt-2 text-sm text-red-600"; nudge(card); return;
+        }
+        const vx = parseInt(sx,10);
+        const vy = parseInt(sy,10);
+        const ok = (vx===current.sol.x && vy===current.sol.y);
+        if(!ok){
+          feedback.textContent=`Not quite. ${eliminationHint(current).text}`;
+          feedback.className="text-xl font-bold mt-6 text-center text-red-600";
+          nudge(card); return;
+        }
+        score++; updateStatus(); updateProgress();
+        feedback.textContent="Correct! 🎉";
+        feedback.className="text-xl font-bold mt-6 text-center text-green-600";
+        pulse(card); fireConfetti(160);
+        if(mode==="target" && score>=(target||Infinity)){ endGame("Target reached!"); return; }
+        setTimeout(loadPuzzle, 900);
+        return;
+      }
+
+      // Scenario: two-stage (equations then values)
+      const eq1El=document.getElementById("eq1");
+      const eq2El=document.getElementById("eq2");
+      const valAEl=document.getElementById("valA");
+      const valBEl=document.getElementById("valB");
+
+      if(valAEl && valAEl.disabled){
+        const p=current;
+        const got1 = parseLinearEq(eq1El.value, p.va, p.vb);
+        if(!got1.ok){ exprFeedback.textContent=got1.msg; exprFeedback.className="text-center mt-2 text-sm text-red-600"; nudge(card); return; }
+        const want1 = {A:p.A,B:p.B,T:p.T};
+        if(!proportionalTriples(want1, got1)){
+          exprFeedback.textContent=`Check equation 1. Use ${p.va} and ${p.vb} with the given numbers.`;
+          exprFeedback.className="text-center mt-2 text-sm text-red-600"; nudge(card); return;
+        }
+        const got2 = parseLinearEq(eq2El.value, p.va, p.vb);
+        if(!got2.ok){ exprFeedback.textContent=got2.msg; exprFeedback.className="text-center mt-2 text-sm text-red-600"; nudge(card); return; }
+        const want2 = {A:p.C,B:p.D,T:p.U};
+        if(!proportionalTriples(want2, got2)){
+          exprFeedback.textContent=`Check equation 2. Use ${p.va} and ${p.vb} with the given numbers.`;
+          exprFeedback.className="text-center mt-2 text-sm text-red-600"; nudge(card); return;
+        }
+        // Unlock step 2
+        exprFeedback.textContent="Equations look correct ✅ Now complete Step 2.";
+        exprFeedback.className="text-center mt-2 text-sm text-green-600";
+        valAEl.disabled=false; valBEl.disabled=false;
+        valAEl.focus();
+        feedback.textContent="Great — now solve for the variables.";
+        feedback.className="text-lg font-semibold mt-6 text-center text-gray-700";
+        return;
+      }else{
+        // Step 2: enforce POSITIVE INTEGER answers for scenarios
+        const sa = valAEl.value, sb = valBEl.value;
+        if(!isPosIntString(sa) || !isPosIntString(sb)){
+          feedback.textContent="Enter positive whole numbers for both values.";
+          feedback.className="text-xl font-bold mt-6 text-center text-red-600";
+          nudge(card); return;
+        }
+        const aVal = parseInt(sa,10), bVal=parseInt(sb,10);
+        if(aVal!==current.sol[current.va] || bVal!==current.sol[current.vb]){
+          feedback.textContent=`Not quite. Try eliminating one variable using your equations.`;
+          feedback.className="text-xl font-bold mt-6 text-center text-red-600";
+          nudge(card); return;
+        }
+        score++; updateStatus(); updateProgress();
+        feedback.textContent="Nice work! 🎉";
+        feedback.className="text-xl font-bold mt-6 text-center text-green-600";
+        pulse(card); fireConfetti(180);
+        if(mode==="target" && score>=target){ endGame("Target reached!"); return; }
+        setTimeout(loadPuzzle, 900);
+        return;
+      }
+    });
+
+    /* ---------- Confetti ---------- */
+    function fireConfetti(count=160){
+      const layer=document.getElementById("confetti");
+      const colors=["#ef4444","#f59e0b","#10b981","#3b82f6","#8b5cf6","#ec4899","#06b6d4","#f97316"];
+      const centerX=window.innerWidth*0.5;
+
+      for(let i=0;i<count;i++){
+        const piece=document.createElement("span");
+        piece.className="confetti-piece";
+        const size = 8 + Math.random()*8;
+        const startX = centerX + (Math.random()*window.innerWidth*0.6 - window.innerWidth*0.3);
+        const drift = (Math.random()*200 - 100);
+        const rot = (Math.random()*720+180)*(Math.random()<.5?-1:1);
+        piece.style.left = `${startX}px`;
+        piece.style.top = `-16px`;
+        piece.style.width = `${size}px`;
+        piece.style.height = `${size*1.4}px`;
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.setProperty('--x','0px');
+        piece.style.setProperty('--xend', `${drift}px`);
+        piece.style.setProperty('--rot', `${rot}deg`);
+        piece.style.animationDelay = `${Math.random()*0.15}s`;
+        layer.appendChild(piece);
+        setTimeout(()=>piece.remove(), 1600);
+      }
+    }
+  </script>
+</body>
+</html>
 
